@@ -70,7 +70,7 @@ func New(config *Config) (*Publisher, error) {
 		config.Device = "/dev/ttyUSB0"
 	}
 	if config.BaudRate == 0 {
-		config.BaudRate = 9600
+		config.BaudRate = 4800
 	}
 
 	logger := config.Logger
