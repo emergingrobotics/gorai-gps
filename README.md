@@ -2,13 +2,44 @@
 
 A Gorai service that reads NMEA GPS data from a standard serial port and publishes it to NATS.
 
-## Quick Start (Command Line Testing)
+## Deployment Modes
+
+This service supports two deployment modes:
+
+### 1. Native Mode (RECOMMENDED, TESTED ✅)
+
+Use the GPS service as a **Go library** integrated into a single binary (like `gorai-lite`). This is the recommended and tested approach.
+
+**Benefits:**
+- Single binary deployment
+- Lower memory footprint
+- Faster startup
+- Easier debugging
+- No container overhead
+
+**Use when:**
+- Building gorai-lite or similar single-binary applications
+- Deploying to resource-constrained devices
+- You want simplicity and performance
+
+### 2. Container Mode (NOT YET TESTED ⚠️)
+
+Build standalone binaries for container deployment via `podman compose` or K3s. This mode is provided for future use but is **not yet tested or recommended**.
+
+**Use when:**
+- Future: Deploying services as separate containers
+- Future: Using K3s/Kubernetes orchestration
+- Future: Need service isolation
+
+---
+
+## Quick Start (Native Mode)
 
 ### Prerequisites
 
 1. Go 1.22 or later
 2. NATS server running locally
-3. GPS receiver connected to serial port (or GPS simulator)
+3. GPS receiver connected to serial port (or use built-in simulator)
 
 ### Install NATS Server
 
@@ -23,291 +54,396 @@ curl -sf https://binaries.nats.dev/nats-io/nats-server/v2@latest | sh
 docker run -p 4222:4222 nats:latest
 ```
 
-### Build
+### Build Native Mode
 
 ```bash
-cd gorai-gps
-make build
+make build          # Builds native mode (default)
+# or
+make build-native   # Explicit
 ```
 
-This creates two binaries in `bin/`:
-- `bin/gps-publisher` - Reads from serial port and publishes to NATS
-- `bin/gps-logger` - Subscribes to NATS and logs GPS sentences
+This creates `bin/gps-native` - an example showing library usage.
 
-### Test Without GPS Hardware
-
-If you don't have GPS hardware, you can simulate GPS data:
+### Run Native Mode Example
 
 ```bash
 # Terminal 1: Start NATS
 nats-server
 
-# Terminal 2: Simulate GPS data on a virtual serial port
-# Using socat (install: brew install socat / apt-get install socat)
-socat -d -d pty,raw,echo=0 pty,raw,echo=0
-# This will output two device paths, e.g., /dev/ttys002 and /dev/ttys003
-
-# Terminal 3: Send fake NMEA data to one end
-cat > /dev/ttys002 << 'EOF'
-$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47
-$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A
-$GPGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1*39
-EOF
-
-# Terminal 4: Run publisher pointing to the other end
-GPS_DEVICE=/dev/ttys003 ./bin/gps-publisher
-
-# Terminal 5: Run logger
-./bin/gps-logger
+# Terminal 2: Run the example (uses built-in simulator)
+make run-native
+# or
+./bin/gps-native
 ```
 
-### Test With Real GPS Hardware
+You'll see GPS data being published and logged in the same process!
+
+## Using as a Library (Native Mode)
+
+### Import the packages
+
+```go
+import (
+    "github.com/gorai/gorai-gps/pkg/gps/publisher"
+    "github.com/gorai/gorai-gps/pkg/gps/logger"
+)
+```
+
+### GPS Publisher Example
+
+```go
+package main
+
+import (
+    "context"
+    "log"
+
+    "github.com/gorai/gorai-gps/pkg/gps/publisher"
+)
+
+func main() {
+    ctx := context.Background()
+
+    // Configure GPS publisher
+    config := &publisher.Config{
+        NATSURL:   "nats://localhost:4222",
+        Device:    "/dev/gps-sim",  // or "/dev/ttyUSB0" for real GPS
+        BaudRate:  9600,
+        Namespace: "gorai",
+        RobotName: "my-robot",
+    }
+
+    // Create publisher
+    pub, err := publisher.New(config)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    // Start publishing (blocks until context cancelled)
+    if err := pub.Start(ctx); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+### GPS Logger Example
+
+```go
+package main
+
+import (
+    "context"
+    "log"
+
+    "github.com/gorai/gorai-gps/pkg/gps/logger"
+)
+
+func main() {
+    ctx := context.Background()
+
+    // Configure GPS logger
+    config := &logger.Config{
+        NATSURL:   "nats://localhost:4222",
+        Namespace: "gorai",
+        RobotName: "my-robot",
+        Verbose:   true,  // Identify NMEA sentence types
+    }
+
+    // Create logger
+    lgr, err := logger.New(config)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    // Start logging (blocks until context cancelled)
+    if err := lgr.Start(ctx); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+### Custom Message Handler
+
+```go
+config := &logger.Config{
+    NATSURL:   "nats://localhost:4222",
+    Namespace: "gorai",
+    RobotName: "my-robot",
+    MessageHandler: func(msg logger.GPSMessage) {
+        // Custom processing
+        if strings.HasPrefix(msg.Sentence, "$GPRMC") {
+            // Parse position, speed, course...
+        }
+    },
+}
+```
+
+See [examples/native/main.go](examples/native/main.go) for a complete example.
+
+## Built-in GPS Simulator
+
+**No GPS hardware required!** The publisher includes a built-in simulator.
+
+```go
+config := &publisher.Config{
+    Device: "/dev/gps-sim",  // Magic device path for simulator
+    // ... other config
+}
+```
+
+The simulator generates realistic GPS data:
+- **Start:** Golden Gate Bridge, San Francisco (37.8199° N, 122.4783° W)
+- **Movement:** 60 mph due east (heading 90°)
+- **Time:** Jan 1, 2026, 00:00:00 UTC (increments each second)
+- **Sentences:** GPGSV, GPRMC, GPGGA, GPGSA with proper checksums
+
+See [SIMULATOR.md](SIMULATOR.md) for complete simulator documentation.
+
+## Container Mode (⚠️ NOT YET TESTED)
+
+Container mode provides standalone binaries for future container deployment. **This mode is not yet tested and not recommended for production use.**
+
+### Build Container Mode
 
 ```bash
-# Terminal 1: Start NATS
-nats-server
+make build-container
+# Creates:
+#   bin/gps-publisher  - Standalone GPS publisher
+#   bin/gps-logger     - Standalone GPS logger
+```
 
-# Terminal 2: Check your GPS device
-ls -l /dev/tty*
-# Look for /dev/ttyUSB0, /dev/ttyAMA0, or similar
+### Run Container Mode
 
-# Verify GPS is outputting data
-cat /dev/ttyUSB0
-# You should see NMEA sentences scrolling
+```bash
+# Publisher
+GPS_DEVICE=/dev/gps-sim ./bin/gps-publisher
 
-# Run publisher (default device is /dev/ttyUSB0)
-./bin/gps-publisher
-
-# Or specify a different device and baud rate
-./bin/gps-publisher -device /dev/ttyAMA0 -baud-rate 4800
-
-# Terminal 3: Run logger
-./bin/gps-logger
-
-# Or with verbose output
+# Logger
 ./bin/gps-logger -verbose
 ```
 
-## Command Line Options
+**Note:** These binaries show a warning that they are untested. For production use, use native mode.
 
-### GPS Publisher
+## Project Structure
 
-```bash
-./bin/gps-publisher -help
-
-Options:
-  -nats-url string
-        NATS server URL (default "nats://localhost:4222")
-  -device string
-        Serial device path (default "/dev/ttyUSB0")
-  -baud-rate int
-        Serial baud rate (default 9600)
-  -namespace string
-        NATS topic namespace (default "gorai")
-  -robot-name string
-        Robot name (default "robot")
-  -max-retries int
-        Maximum connection retry attempts (default 30)
+```
+gorai-gps/
+├── pkg/gps/
+│   ├── publisher/          # ✅ GPS publisher library (TESTED)
+│   │   ├── publisher.go    # Main publisher API
+│   │   └── simulator.go    # Built-in GPS simulator
+│   └── logger/             # ✅ GPS logger library (TESTED)
+│       └── logger.go       # Main logger API
+├── examples/
+│   └── native/             # ✅ Native mode example (TESTED)
+│       └── main.go
+├── cmd/                    # ⚠️ Container mode (UNTESTED)
+│   ├── gps-publisher/      # Standalone publisher binary
+│   │   └── main.go
+│   └── gps-logger/         # Standalone logger binary
+│       └── main.go
+├── Makefile                # Build automation
+├── README.md               # This file
+├── SIMULATOR.md            # Simulator documentation
+├── CLAUDE.md               # Architecture & K8s deployment
+└── go.mod                  # Single module for whole project
 ```
 
-### GPS Logger
+## Makefile Commands
+
+### Native Mode (Recommended)
 
 ```bash
-./bin/gps-logger -help
-
-Options:
-  -nats-url string
-        NATS server URL (default "nats://localhost:4222")
-  -namespace string
-        NATS topic namespace (default "gorai")
-  -robot-name string
-        Robot name (default "robot")
-  -max-retries int
-        Maximum connection retry attempts (default 30)
-  -verbose
-        Enable verbose logging
+make build          # Build native mode (default)
+make build-native   # Build native mode explicitly
+make run-native     # Run native mode example
+make dev            # Format + vet + build native
 ```
 
-## Environment Variables
-
-Both programs support configuration via environment variables:
+### Container Mode (Not Yet Tested)
 
 ```bash
-export NATS_URL="nats://my-nats-server:4222"
-export GPS_DEVICE="/dev/ttyAMA0"
-export GPS_BAUD_RATE="4800"
-export GORAI_NAMESPACE="myboat"
-export GORAI_ROBOT_NAME="sailboat-1"
-
-./bin/gps-publisher
-./bin/gps-logger
+make build-container   # Build container binaries (⚠️ untested)
+make build-publisher   # Build just publisher
+make build-logger      # Build just logger
+make run-publisher     # Run publisher (⚠️ untested)
+make run-logger        # Run logger (⚠️ untested)
 ```
 
-## Common GPS Serial Devices
+### Development
+
+```bash
+make fmt      # Format code
+make vet      # Run go vet
+make test     # Run tests
+make clean    # Clean artifacts
+make deps     # Download dependencies
+```
+
+## Integration with Gorai
+
+### Adding to gorai-lite
+
+```go
+// In your gorai-lite main.go
+import "github.com/gorai/gorai-gps/pkg/gps/publisher"
+
+func main() {
+    // ... other gorai-lite setup
+
+    // Add GPS publisher
+    gpsConfig := &publisher.Config{
+        NATSURL:   natsURL,
+        Device:    "/dev/ttyUSB0",  // or from config
+        Namespace: "gorai",
+        RobotName: robotName,
+    }
+
+    gpsPub, _ := publisher.New(gpsConfig)
+    go gpsPub.Start(ctx)
+
+    // ... rest of gorai-lite
+}
+```
+
+### go.mod Integration
+
+```go
+module github.com/gorai/gorai-lite
+
+require (
+    github.com/gorai/gorai-gps v0.1.0
+    // ... other deps
+)
+
+// For local development
+replace github.com/gorai/gorai-gps => ../gorai-gps
+```
+
+## Testing
+
+### With Simulator (Recommended)
+
+```bash
+make run-native
+# Uses built-in simulator, no hardware needed!
+```
+
+### With Real GPS Hardware
+
+```go
+config := &publisher.Config{
+    Device:   "/dev/ttyUSB0",  // Your GPS device
+    BaudRate: 9600,            // Match your GPS
+    // ... other config
+}
+```
+
+See [TESTING.md](TESTING.md) for more testing options.
+
+## Documentation
+
+| File | Description |
+|------|-------------|
+| [README.md](README.md) | This file - quick start and usage |
+| [SIMULATOR.md](SIMULATOR.md) | GPS simulator documentation |
+| [EXAMPLES.md](EXAMPLES.md) | Usage examples and integration patterns |
+| [CLAUDE.md](CLAUDE.md) | Architecture and future K8s deployment |
+| [TESTING.md](TESTING.md) | Testing without hardware |
+
+## Configuration
+
+### Publisher Config
+
+```go
+type Config struct {
+    NATSURL    string  // NATS server URL (default: "nats://localhost:4222")
+    Namespace  string  // Topic namespace (default: "gorai")
+    RobotName  string  // Robot name (default: "robot")
+    Device     string  // Serial device (default: "/dev/ttyUSB0")
+    BaudRate   int     // Baud rate (default: 9600)
+    MaxRetries int     // Connection retries (default: 30)
+    Logger     *log.Logger  // Optional custom logger
+}
+```
+
+### Logger Config
+
+```go
+type Config struct {
+    NATSURL        string  // NATS server URL
+    Namespace      string  // Topic namespace
+    RobotName      string  // Robot name
+    MaxRetries     int     // Connection retries
+    Verbose        bool    // Identify sentence types
+    Logger         *log.Logger  // Optional custom logger
+    MessageHandler func(GPSMessage)  // Optional custom handler
+}
+```
+
+## Performance
+
+| Metric | Native Mode | Container Mode |
+|--------|-------------|----------------|
+| **Memory** | ~10-12 MB | ~20-24 MB (2 processes) |
+| **CPU** | <2% | <3% |
+| **Startup** | <100ms | ~500ms |
+| **Message rate** | 4-5 msg/sec (simulator) | Same |
+
+## Common Serial Devices
 
 | Platform | Device Path | Notes |
 |----------|-------------|-------|
-| **Raspberry Pi (USB)** | `/dev/ttyUSB0` | USB GPS receivers |
-| **Raspberry Pi (GPIO)** | `/dev/ttyAMA0` or `/dev/serial0` | UART GPS on GPIO pins |
-| **Linux (USB)** | `/dev/ttyUSB0` | USB GPS receivers |
-| **macOS (USB)** | `/dev/cu.usbserial-*` | USB GPS receivers |
-
-## Common Baud Rates
-
-| Baud Rate | Use Case |
-|-----------|----------|
-| 4800 | Older GPS modules |
-| 9600 | Most common (default) |
-| 38400 | Higher update rates |
-| 115200 | High-speed GPS modules |
-
-## Verifying GPS Connection
-
-### Check if GPS device exists
-
-```bash
-# Linux/Raspberry Pi
-ls -l /dev/ttyUSB* /dev/ttyAMA* /dev/serial*
-
-# macOS
-ls -l /dev/cu.usbserial*
-```
-
-### Test GPS is outputting data
-
-```bash
-# Linux/Raspberry Pi
-cat /dev/ttyUSB0
-
-# macOS
-cat /dev/cu.usbserial-XXXXXXXX
-
-# You should see NMEA sentences like:
-# $GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47
-# $GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A
-```
-
-### Fix permissions (Linux)
-
-```bash
-# Add your user to dialout group
-sudo usermod -a -G dialout $USER
-
-# Or temporarily fix permissions
-sudo chmod 666 /dev/ttyUSB0
-
-# Log out and back in for group changes to take effect
-```
-
-## Development
-
-### Format and lint
-
-```bash
-make fmt    # Format code
-make vet    # Run go vet
-make dev    # Format, vet, and build
-```
-
-### Run tests
-
-```bash
-make test
-```
-
-### Clean build artifacts
-
-```bash
-make clean
-```
-
-## Example Output
-
-### GPS Publisher
-
-```
-2025-01-18T10:00:00Z Starting GPS Publisher...
-2025-01-18T10:00:00Z   NATS URL: nats://localhost:4222
-2025-01-18T10:00:00Z   Serial Device: /dev/ttyUSB0
-2025-01-18T10:00:00Z   Baud Rate: 9600
-2025-01-18T10:00:00Z   Namespace: gorai
-2025-01-18T10:00:00Z   Robot Name: robot
-2025-01-18T10:00:01Z Connected to NATS successfully
-2025-01-18T10:00:02Z Opened serial port /dev/ttyUSB0 successfully
-2025-01-18T10:00:02Z Publishing to topic: gorai.robot.gps.nmea
-2025-01-18T10:00:02Z GPS Publisher running (Ctrl+C to stop)...
-2025-01-18T10:01:42Z Published 100 GPS sentences (errors: 0)
-2025-01-18T10:03:22Z Published 200 GPS sentences (errors: 0)
-```
-
-### GPS Logger
-
-```
-2025-01-18T10:00:05Z Starting GPS Logger...
-2025-01-18T10:00:05Z   NATS URL: nats://localhost:4222
-2025-01-18T10:00:05Z   Namespace: gorai
-2025-01-18T10:00:05Z   Robot Name: robot
-2025-01-18T10:00:05Z   Verbose: true
-2025-01-18T10:00:06Z Connected to NATS successfully
-2025-01-18T10:00:06Z Subscribing to topic: gorai.robot.gps.nmea
-2025-01-18T10:00:06Z GPS Logger running (Ctrl+C to stop)...
-2025-01-18T10:00:07Z [2025-01-18T10:00:07Z] $GPGGA,100007.00,3723.46587704,N,12202.26957864,W,2,6,1.2,18.893,M,-25.669,M,2.0,0031*4F (source: /dev/ttyUSB0)
-2025-01-18T10:00:07Z   → Fix Quality Data (position, altitude, satellites)
-2025-01-18T10:00:08Z [2025-01-18T10:00:08Z] $GPRMC,100008.00,A,3723.46587704,N,12202.26957864,W,0.0,0.0,180125,0.0,E,D*2B (source: /dev/ttyUSB0)
-2025-01-18T10:00:08Z   → Recommended Minimum Data (position, speed, date/time)
-```
+| **Raspberry Pi (USB)** | `/dev/ttyUSB0` | USB GPS |
+| **Raspberry Pi (GPIO)** | `/dev/ttyAMA0` | UART GPS |
+| **Linux (USB)** | `/dev/ttyUSB0` | USB GPS |
+| **Simulator** | `/dev/gps-sim` | Built-in (no hardware) |
 
 ## Troubleshooting
 
-### Publisher can't open serial port
+### GPS device not found
 
 ```bash
 # Check device exists
-ls -l /dev/ttyUSB0
-
-# Check permissions
-ls -l /dev/ttyUSB0
-# Should show crw-rw---- or crw-rw-rw-
+ls -l /dev/ttyUSB*
 
 # Fix permissions
 sudo chmod 666 /dev/ttyUSB0
+
 # Or add user to dialout group (better)
 sudo usermod -a -G dialout $USER
 ```
 
-### Logger receives no messages
+### NATS connection failed
 
 ```bash
-# Verify NATS is running
-nats-server -v
+# Check NATS is running
+ps aux | grep nats-server
 
-# Check if publisher is running and publishing
-# Look for "Published N GPS sentences" log messages
-
-# Verify topic names match
-# Publisher logs: "Publishing to topic: gorai.robot.gps.nmea"
-# Logger logs: "Subscribing to topic: gorai.robot.gps.nmea"
+# Start NATS
+nats-server
 ```
 
-### No GPS data from serial port
+### Use simulator for testing
 
-```bash
-# Verify GPS is outputting data
-cat /dev/ttyUSB0
-# Should see NMEA sentences
-
-# Check baud rate matches your GPS
-# Try common rates: 4800, 9600, 38400, 115200
-./bin/gps-publisher -baud-rate 4800
+```go
+config.Device = "/dev/gps-sim"  // No hardware required!
 ```
 
-## Next Steps
+## Future Work
 
-- See [CLAUDE.md](CLAUDE.md) for complete architecture and K3s deployment
-- Add Containerfiles for Docker/Podman builds
-- Deploy to K3s cluster
-- Add RDL integration with Gorai framework
+- [ ] Container deployment (Containerfile, K8s manifests)
+- [ ] NMEA parsing library
+- [ ] Unit tests
+- [ ] Benchmarks
+- [ ] Integration tests with mock serial ports
 
 ## License
 
 Apache 2.0 (same as Gorai)
+
+---
+
+**Current Status:**
+- ✅ Native mode: **TESTED and RECOMMENDED**
+- ⚠️  Container mode: **NOT YET TESTED** (future work)

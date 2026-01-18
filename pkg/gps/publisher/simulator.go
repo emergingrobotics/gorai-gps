@@ -1,4 +1,4 @@
-package main
+package publisher
 
 import (
 	"bufio"
@@ -11,7 +11,7 @@ import (
 
 const (
 	// Simulation parameters
-	startLatitude  = 37.8199  // Golden Gate Bridge
+	startLatitude  = 37.8199   // Golden Gate Bridge
 	startLongitude = -122.4783 // Golden Gate Bridge
 	speedKnots     = 52.14     // 60 mph in knots
 	headingDegrees = 90.0      // Due east
@@ -23,21 +23,21 @@ const (
 
 // Simulator generates realistic GPS NMEA sentences
 type Simulator struct {
-	startTime time.Time
-	latitude  float64
-	longitude float64
-	heading   float64
-	speed     float64
-	altitude  float64
+	startTime  time.Time
+	latitude   float64
+	longitude  float64
+	heading    float64
+	speed      float64
+	altitude   float64
 	satellites []Satellite
 }
 
 // Satellite represents a GPS satellite
 type Satellite struct {
-	PRN       int     // Pseudo-random noise code
-	Elevation int     // Elevation in degrees (0-90)
-	Azimuth   int     // Azimuth in degrees (0-359)
-	SNR       int     // Signal-to-noise ratio (0-99, 0 means not tracking)
+	PRN       int // Pseudo-random noise code
+	Elevation int // Elevation in degrees (0-90)
+	Azimuth   int // Azimuth in degrees (0-359)
+	SNR       int // Signal-to-noise ratio (0-99, 0 means not tracking)
 }
 
 // NewSimulator creates a new GPS simulator
@@ -139,10 +139,10 @@ func (s *Simulator) updatePosition(elapsedSeconds float64) {
 	d := distanceNM / earthRadiusNM // Angular distance
 
 	lat2 := math.Asin(math.Sin(lat1)*math.Cos(d) +
-	                   math.Cos(lat1)*math.Sin(d)*math.Cos(heading))
+		math.Cos(lat1)*math.Sin(d)*math.Cos(heading))
 
 	lon2 := lon1 + math.Atan2(math.Sin(heading)*math.Sin(d)*math.Cos(lat1),
-	                           math.Cos(d)-math.Sin(lat1)*math.Sin(lat2))
+		math.Cos(d)-math.Sin(lat1)*math.Sin(lat2))
 
 	// Convert back to degrees
 	s.latitude = lat2 * 180.0 / math.Pi

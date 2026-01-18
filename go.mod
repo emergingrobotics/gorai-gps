@@ -1,4 +1,4 @@
-module github.com/gorai/gorai-gps/gps-publisher
+module github.com/gorai/gorai-gps
 
 go 1.22
 
@@ -16,4 +16,6 @@ require (
 	golang.org/x/sys v0.16.0 // indirect
 )
 
-replace github.com/gorai/gorai => ../../gorai
+// For local development with gorai framework
+// Uncomment and adjust path when integrating with gorai
+// replace github.com/gorai/gorai => ../gorai
