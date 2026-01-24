@@ -1,9 +1,9 @@
 // Native Mode Example
 //
 // This example shows how to use the GPS service as a Go library
-// integrated into a single binary (like gorai-lite).
+// integrated into a gorai robot binary.
 //
-// This is the RECOMMENDED and TESTED deployment mode.
+// This is the RECOMMENDED deployment mode.
 
 package main
 
