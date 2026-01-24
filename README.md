@@ -2,38 +2,11 @@
 
 A Gorai service that reads NMEA GPS data from a standard serial port and publishes it to NATS.
 
-## Deployment Modes
+## Overview
 
-This service supports two deployment modes:
+This service provides GPS functionality as a **Go library** for integration into gorai's single-binary architecture. Import the packages directly into your robot's main binary.
 
-### 1. Native Mode (RECOMMENDED, TESTED ✅)
-
-Use the GPS service as a **Go library** integrated into a single binary (like `gorai-lite`). This is the recommended and tested approach.
-
-**Benefits:**
-- Single binary deployment
-- Lower memory footprint
-- Faster startup
-- Easier debugging
-- No container overhead
-
-**Use when:**
-- Building gorai-lite or similar single-binary applications
-- Deploying to resource-constrained devices
-- You want simplicity and performance
-
-### 2. Container Mode (NOT YET TESTED ⚠️)
-
-Build standalone binaries for container deployment via `podman compose` or K3s. This mode is provided for future use but is **not yet tested or recommended**.
-
-**Use when:**
-- Future: Deploying services as separate containers
-- Future: Using K3s/Kubernetes orchestration
-- Future: Need service isolation
-
----
-
-## Quick Start (Native Mode)
+## Quick Start
 
 ### Prerequisites
 
@@ -54,31 +27,29 @@ curl -sf https://binaries.nats.dev/nats-io/nats-server/v2@latest | sh
 docker run -p 4222:4222 nats:latest
 ```
 
-### Build Native Mode
+### Build
 
 ```bash
-make build          # Builds native mode (default)
-# or
-make build-native   # Explicit
+make build
 ```
 
 This creates `bin/gps-native` - an example showing library usage.
 
-### Run Native Mode Example
+### Run Example
 
 ```bash
 # Terminal 1: Start NATS
 nats-server
 
 # Terminal 2: Run the example (uses built-in simulator)
-make run-native
+make run
 # or
 ./bin/gps-native
 ```
 
-You'll see GPS data being published and logged in the same process!
+You'll see GPS data being published and logged in the same process.
 
-## Using as a Library (Native Mode)
+## Using as a Library
 
 ### Import the packages
 
@@ -199,97 +170,16 @@ The simulator generates realistic GPS data:
 
 See [SIMULATOR.md](SIMULATOR.md) for complete simulator documentation.
 
-## Container Mode (⚠️ NOT YET TESTED)
-
-Container mode provides standalone binaries for future container deployment. **This mode is not yet tested and not recommended for production use.**
-
-### Build Container Mode
-
-```bash
-make build-container
-# Creates:
-#   bin/gps-publisher  - Standalone GPS publisher
-#   bin/gps-logger     - Standalone GPS logger
-```
-
-### Run Container Mode
-
-```bash
-# Publisher
-GPS_DEVICE=/dev/gps-sim ./bin/gps-publisher
-
-# Logger
-./bin/gps-logger -verbose
-```
-
-**Note:** These binaries show a warning that they are untested. For production use, use native mode.
-
-## Project Structure
-
-```
-gorai-gps/
-├── pkg/gps/
-│   ├── publisher/          # ✅ GPS publisher library (TESTED)
-│   │   ├── publisher.go    # Main publisher API
-│   │   └── simulator.go    # Built-in GPS simulator
-│   └── logger/             # ✅ GPS logger library (TESTED)
-│       └── logger.go       # Main logger API
-├── examples/
-│   └── native/             # ✅ Native mode example (TESTED)
-│       └── main.go
-├── cmd/                    # ⚠️ Container mode (UNTESTED)
-│   ├── gps-publisher/      # Standalone publisher binary
-│   │   └── main.go
-│   └── gps-logger/         # Standalone logger binary
-│       └── main.go
-├── Makefile                # Build automation
-├── README.md               # This file
-├── SIMULATOR.md            # Simulator documentation
-├── CLAUDE.md               # Architecture & K8s deployment
-└── go.mod                  # Single module for whole project
-```
-
-## Makefile Commands
-
-### Native Mode (Recommended)
-
-```bash
-make build          # Build native mode (default)
-make build-native   # Build native mode explicitly
-make run-native     # Run native mode example
-make dev            # Format + vet + build native
-```
-
-### Container Mode (Not Yet Tested)
-
-```bash
-make build-container   # Build container binaries (⚠️ untested)
-make build-publisher   # Build just publisher
-make build-logger      # Build just logger
-make run-publisher     # Run publisher (⚠️ untested)
-make run-logger        # Run logger (⚠️ untested)
-```
-
-### Development
-
-```bash
-make fmt      # Format code
-make vet      # Run go vet
-make test     # Run tests
-make clean    # Clean artifacts
-make deps     # Download dependencies
-```
-
 ## Integration with Gorai
 
-### Adding to gorai-lite
+### Adding GPS to your robot
 
 ```go
-// In your gorai-lite main.go
+// In your gorai robot main.go
 import "github.com/gorai/gorai-gps/pkg/gps/publisher"
 
 func main() {
-    // ... other gorai-lite setup
+    // ... other gorai setup
 
     // Add GPS publisher
     gpsConfig := &publisher.Config{
@@ -302,14 +192,14 @@ func main() {
     gpsPub, _ := publisher.New(gpsConfig)
     go gpsPub.Start(ctx)
 
-    // ... rest of gorai-lite
+    // ... rest of robot setup
 }
 ```
 
 ### go.mod Integration
 
 ```go
-module github.com/gorai/gorai-lite
+module github.com/gorai/gorai
 
 require (
     github.com/gorai/gorai-gps v0.1.0
@@ -320,36 +210,39 @@ require (
 replace github.com/gorai/gorai-gps => ../gorai-gps
 ```
 
-## Testing
+## Project Structure
 
-### With Simulator (Recommended)
+```
+gorai-gps/
+├── pkg/gps/
+│   ├── publisher/          # GPS publisher library
+│   │   ├── publisher.go    # Main publisher API
+│   │   └── simulator.go    # Built-in GPS simulator
+│   └── logger/             # GPS logger library
+│       └── logger.go       # Main logger API
+├── examples/
+│   └── native/             # Library usage example
+│       └── main.go
+├── cmd/                    # Future: Container binaries (see below)
+│   ├── gps-publisher/
+│   └── gps-logger/
+├── Makefile                # Build automation
+├── README.md               # This file
+├── SIMULATOR.md            # Simulator documentation
+└── go.mod                  # Single module
+```
+
+## Makefile Commands
 
 ```bash
-make run-native
-# Uses built-in simulator, no hardware needed!
+make build      # Build native example
+make run        # Run native example
+make fmt        # Format code
+make vet        # Run go vet
+make test       # Run tests
+make clean      # Clean artifacts
+make deps       # Download dependencies
 ```
-
-### With Real GPS Hardware
-
-```go
-config := &publisher.Config{
-    Device:   "/dev/ttyUSB0",  // Your GPS device
-    BaudRate: 9600,            // Match your GPS
-    // ... other config
-}
-```
-
-See [TESTING.md](TESTING.md) for more testing options.
-
-## Documentation
-
-| File | Description |
-|------|-------------|
-| [README.md](README.md) | This file - quick start and usage |
-| [SIMULATOR.md](SIMULATOR.md) | GPS simulator documentation |
-| [EXAMPLES.md](EXAMPLES.md) | Usage examples and integration patterns |
-| [CLAUDE.md](CLAUDE.md) | Architecture and future K8s deployment |
-| [TESTING.md](TESTING.md) | Testing without hardware |
 
 ## Configuration
 
@@ -383,12 +276,12 @@ type Config struct {
 
 ## Performance
 
-| Metric | Native Mode | Container Mode |
-|--------|-------------|----------------|
-| **Memory** | ~10-12 MB | ~20-24 MB (2 processes) |
-| **CPU** | <2% | <3% |
-| **Startup** | <100ms | ~500ms |
-| **Message rate** | 4-5 msg/sec (simulator) | Same |
+| Metric | Value |
+|--------|-------|
+| **Memory** | ~10-12 MB |
+| **CPU** | <2% |
+| **Startup** | <100ms |
+| **Message rate** | 4-5 msg/sec (simulator) |
 
 ## Common Serial Devices
 
@@ -398,6 +291,27 @@ type Config struct {
 | **Raspberry Pi (GPIO)** | `/dev/ttyAMA0` | UART GPS |
 | **Linux (USB)** | `/dev/ttyUSB0` | USB GPS |
 | **Simulator** | `/dev/gps-sim` | Built-in (no hardware) |
+
+## Testing
+
+### With Simulator (Recommended)
+
+```bash
+make run
+# Uses built-in simulator, no hardware needed!
+```
+
+### With Real GPS Hardware
+
+```go
+config := &publisher.Config{
+    Device:   "/dev/ttyUSB0",  // Your GPS device
+    BaudRate: 9600,            // Match your GPS
+    // ... other config
+}
+```
+
+See [TESTING.md](TESTING.md) for more testing options.
 
 ## Troubleshooting
 
@@ -430,20 +344,45 @@ nats-server
 config.Device = "/dev/gps-sim"  // No hardware required!
 ```
 
-## Future Work
+## Documentation
 
-- [ ] Container deployment (Containerfile, K8s manifests)
-- [ ] NMEA parsing library
-- [ ] Unit tests
-- [ ] Benchmarks
-- [ ] Integration tests with mock serial ports
+| File | Description |
+|------|-------------|
+| [README.md](README.md) | This file - quick start and usage |
+| [SIMULATOR.md](SIMULATOR.md) | GPS simulator documentation |
+| [TESTING.md](TESTING.md) | Testing without hardware |
+| [CLAUDE.md](CLAUDE.md) | Architecture details |
+
+---
+
+## Future State: Container Deployment
+
+> **Not Yet Implemented**: The following container-based deployment is planned for future phases when gorai adds container orchestration support. The code exists in `cmd/` but is not tested or recommended for use.
+
+Container mode will provide standalone binaries for deployment via `podman compose` or K3s. This will be useful when:
+- Deploying services as separate containers
+- Using K3s/Kubernetes orchestration
+- Needing service isolation
+
+### Future Container Structure
+
+```
+cmd/                        # NOT YET IMPLEMENTED
+├── gps-publisher/          # Standalone publisher binary
+│   └── main.go
+└── gps-logger/             # Standalone logger binary
+    └── main.go
+deploy/                     # NOT YET IMPLEMENTED
+├── namespace.yaml          # K3s namespace
+├── nats.yaml               # NATS deployment
+├── gps-publisher.yaml      # Publisher deployment
+└── gps-logger.yaml         # Logger deployment
+```
+
+See [CLAUDE.md](CLAUDE.md) for container architecture details (future reference).
+
+---
 
 ## License
 
 Apache 2.0 (same as Gorai)
-
----
-
-**Current Status:**
-- ✅ Native mode: **TESTED and RECOMMENDED**
-- ⚠️  Container mode: **NOT YET TESTED** (future work)
