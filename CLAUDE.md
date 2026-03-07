@@ -436,6 +436,14 @@ spec:
 
 ---
 
+## NATS Authentication
+
+This service receives its NATS connection from the gorai robot runtime. It does not manage its own NATS credentials. It inherits the `robot-core` NKey permissions of the host robot. It must not create independent NATS connections. All NATS topics it publishes to must be within the robot's permission scope.
+
+The GPS publisher reads from a local serial port -- there are no remote authentication concerns beyond NATS. The serial device is a physical connection, not a network resource.
+
+For the gorai authentication architecture and NKey setup, see the [gorai core CLAUDE.md](../gorai/CLAUDE.md) Security & Authentication section.
+
 ## Future Enhancements
 
 - [ ] NMEA sentence parsing library

@@ -3,9 +3,12 @@ package publisher
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 
@@ -17,6 +20,10 @@ import (
 type Config struct {
 	// NATS configuration
 	NATSURL    string
+	NKeyFile   string
+	TLSCAFile  string
+	TLSCertFile string
+	TLSKeyFile string
 	Namespace  string
 	RobotName  string
 	MaxRetries int
@@ -132,6 +139,55 @@ func (p *Publisher) connectNATS(ctx context.Context) (*nats.Conn, error) {
 	var nc *nats.Conn
 	var err error
 
+	opts := []nats.Option{
+		nats.MaxReconnects(-1),
+		nats.ReconnectWait(2 * time.Second),
+		nats.DisconnectErrHandler(func(nc *nats.Conn, err error) {
+			if err != nil {
+				p.logger.Printf("NATS disconnected: %v", err)
+			}
+		}),
+		nats.ReconnectHandler(func(nc *nats.Conn) {
+			p.logger.Printf("NATS reconnected to %s", nc.ConnectedUrl())
+		}),
+	}
+	if p.config.NKeyFile != "" {
+		info, statError := os.Stat(p.config.NKeyFile)
+		if statError != nil {
+			return nil, fmt.Errorf("failed to stat NKey file %s: %w", p.config.NKeyFile, statError)
+		}
+		if info.Mode().Perm()&0077 != 0 {
+			return nil, fmt.Errorf("NKey seed file has insecure permissions %04o (must be 0600)", info.Mode().Perm())
+		}
+		opt, nkeyError := nats.NkeyOptionFromSeed(p.config.NKeyFile)
+		if nkeyError != nil {
+			return nil, fmt.Errorf("loading nkey from %s: %w", p.config.NKeyFile, nkeyError)
+		}
+		opts = append(opts, opt)
+	}
+	if p.config.TLSCAFile != "" || p.config.TLSCertFile != "" {
+		tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
+		if p.config.TLSCAFile != "" {
+			caCert, caCertError := os.ReadFile(p.config.TLSCAFile)
+			if caCertError != nil {
+				return nil, fmt.Errorf("failed to read TLS CA file %s: %w", p.config.TLSCAFile, caCertError)
+			}
+			caCertPool := x509.NewCertPool()
+			if !caCertPool.AppendCertsFromPEM(caCert) {
+				return nil, fmt.Errorf("failed to parse TLS CA certificate from %s", p.config.TLSCAFile)
+			}
+			tlsConfig.RootCAs = caCertPool
+		}
+		if p.config.TLSCertFile != "" && p.config.TLSKeyFile != "" {
+			cert, certError := tls.LoadX509KeyPair(p.config.TLSCertFile, p.config.TLSKeyFile)
+			if certError != nil {
+				return nil, fmt.Errorf("failed to load TLS client certificate: %w", certError)
+			}
+			tlsConfig.Certificates = []tls.Certificate{cert}
+		}
+		opts = append(opts, nats.Secure(tlsConfig))
+	}
+
 	for i := 0; i < p.config.MaxRetries; i++ {
 		select {
 		case <-ctx.Done():
@@ -139,18 +195,7 @@ func (p *Publisher) connectNATS(ctx context.Context) (*nats.Conn, error) {
 		default:
 		}
 
-		nc, err = nats.Connect(p.config.NATSURL,
-			nats.MaxReconnects(-1),
-			nats.ReconnectWait(2*time.Second),
-			nats.DisconnectErrHandler(func(nc *nats.Conn, err error) {
-				if err != nil {
-					p.logger.Printf("NATS disconnected: %v", err)
-				}
-			}),
-			nats.ReconnectHandler(func(nc *nats.Conn) {
-				p.logger.Printf("NATS reconnected to %s", nc.ConnectedUrl())
-			}),
-		)
+		nc, err = nats.Connect(p.config.NATSURL, opts...)
 
 		if err == nil {
 			return nc, nil
