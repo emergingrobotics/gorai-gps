@@ -1,0 +1,32 @@
+{
+  "version": "2",
+  "robot": {
+    "name": "gps-tracker"
+  },
+  "nats": {
+    "embedded": true
+  },
+  "components": [
+    {
+      "name": "main-gps",
+      "type": "gps",
+      "model": "nmea",
+      "attributes": {
+        "device": "/dev/gps-sim",
+        "baud_rate": 9600
+      }
+    }
+  ],
+  "services": [
+    {
+      "name": "gps-log",
+      "type": "gps",
+      "model": "logger",
+      "depends_on": ["main-gps"],
+      "attributes": {
+        "gps_name": "main-gps",
+        "verbose": true
+      }
+    }
+  ]
+}

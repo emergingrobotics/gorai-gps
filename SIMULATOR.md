@@ -136,7 +136,7 @@ where:
 2025-01-18T14:00:00Z   Namespace: gorai
 2025-01-18T14:00:00Z   Robot Name: robot
 2025-01-18T14:00:01Z Connected to NATS successfully
-2025-01-18T14:00:01Z Publishing to topic: gorai.robot.gps.nmea
+2025-01-18T14:00:01Z Publishing to subject: gorai.robot.gps.nmea
 2025-01-18T14:00:01Z Using GPS simulator (device: /dev/gps-sim)
 2025-01-18T14:00:01Z Simulation: Starting at Golden Gate Bridge, moving east at 60 mph
 2025-01-18T14:00:01Z Start time: 2026-01-01 00:00:00 UTC
@@ -154,7 +154,7 @@ where:
 2025-01-18T14:00:05Z   Robot Name: robot
 2025-01-18T14:00:05Z   Verbose: true
 2025-01-18T14:00:06Z Connected to NATS successfully
-2025-01-18T14:00:06Z Subscribing to topic: gorai.robot.gps.nmea
+2025-01-18T14:00:06Z Subscribing to subject: gorai.robot.gps.nmea
 2025-01-18T14:00:06Z GPS Logger running (Ctrl+C to stop)...
 2025-01-18T14:00:07Z [2025-01-18T14:00:07Z] $GPGSV,3,1,12,02,65,144,,16,64,261,,17,61,247,,26,61,255,*79 (source: /dev/gps-sim)
 2025-01-18T14:00:07Z   → Satellites in View (satellite info)

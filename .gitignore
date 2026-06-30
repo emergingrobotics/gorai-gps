@@ -1,3 +1,6 @@
+.env
+.envrc
+
 # Binaries
 bin/
 *.exe
@@ -33,3 +36,4 @@ gps-logger/gps-logger
 # OS
 .DS_Store
 Thumbs.db
+.llm/

@@ -22,7 +22,7 @@ nats-server &
 ```
 2025-01-18T14:30:05Z Starting GPS Logger...
 2025-01-18T14:30:06Z Connected to NATS successfully
-2025-01-18T14:30:06Z Subscribing to topic: gorai.robot.gps.nmea
+2025-01-18T14:30:06Z Subscribing to subject: gorai.robot.gps.nmea
 2025-01-18T14:30:06Z GPS Logger running (Ctrl+C to stop)...
 2025-01-18T14:30:07Z [2026-01-01T00:00:00Z] $GPRMC,000000.000,A,3749.1940,N,12228.6980,W,52.1,90.0,010126,,,A*5A (source: /dev/gps-sim)
 2025-01-18T14:30:07Z   → Recommended Minimum Data (position, speed, date/time)
@@ -449,7 +449,7 @@ cat gps-log.txt | python3 export-gpx.py > track.gpx
 
 1. **Use the simulator for development** - Fast, repeatable, no hardware needed
 2. **Test with real GPS occasionally** - Verify actual hardware integration
-3. **Monitor NATS topics** - Use `nats sub "gorai.>"` to see all messages
+3. **Monitor NATS subjects** - Use `nats sub "gorai.>"` to see all messages
 4. **Check message rates** - Simulator generates 4-5 messages/sec
 5. **Verify checksums** - All NMEA sentences should have valid checksums
 6. **Test error handling** - Disconnect NATS mid-stream to test reconnection

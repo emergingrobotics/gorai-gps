@@ -131,7 +131,7 @@ You should see:
 2025-01-18T13:00:00Z   Robot Name: robot
 2025-01-18T13:00:01Z Connected to NATS successfully
 2025-01-18T13:00:02Z Opened serial port /tmp/gps-receiver successfully
-2025-01-18T13:00:02Z Publishing to topic: gorai.robot.gps.nmea
+2025-01-18T13:00:02Z Publishing to subject: gorai.robot.gps.nmea
 2025-01-18T13:00:02Z GPS Publisher running (Ctrl+C to stop)...
 2025-01-18T13:01:42Z Published 100 GPS sentences (errors: 0)
 ```
@@ -147,7 +147,7 @@ You should see:
 2025-01-18T13:00:05Z   Robot Name: robot
 2025-01-18T13:00:05Z   Verbose: true
 2025-01-18T13:00:06Z Connected to NATS successfully
-2025-01-18T13:00:06Z Subscribing to topic: gorai.robot.gps.nmea
+2025-01-18T13:00:06Z Subscribing to subject: gorai.robot.gps.nmea
 2025-01-18T13:00:06Z GPS Logger running (Ctrl+C to stop)...
 2025-01-18T13:00:07Z [2025-01-18T13:00:07Z] $GPGGA,123519,3723.4659,N,12202.2696,W,1,08,0.9,18.893,M,-25.669,M,,*7C (source: /tmp/gps-receiver)
 2025-01-18T13:00:07Z   → Fix Quality Data (position, altitude, satellites)
@@ -188,12 +188,12 @@ sudo usermod -a -G dialout $USER
 # Verify NATS is running
 nats-server -v
 
-# Check if topics match
-# Publisher: "Publishing to topic: gorai.robot.gps.nmea"
-# Logger:    "Subscribing to topic: gorai.robot.gps.nmea"
+# Check if subjects match
+# Publisher: "Publishing to subject: gorai.robot.gps.nmea"
+# Logger:    "Subscribing to subject: gorai.robot.gps.nmea"
 
 # Use NATS CLI to debug
-nats sub "gorai.>"  # Subscribe to all gorai topics
+nats sub "gorai.>"  # Subscribe to all gorai subjects
 ```
 
 ### Named pipe hangs

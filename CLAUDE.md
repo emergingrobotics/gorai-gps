@@ -61,7 +61,7 @@ gorai-gps/
 ### Publisher
 
 ```go
-import "github.com/gorai/gorai-gps/pkg/gps/publisher"
+import "github.com/emergingrobotics/gorai-gps/pkg/gps/publisher"
 
 config := &publisher.Config{
     NATSURL:   "nats://localhost:4222",
@@ -83,7 +83,7 @@ go pub.Start(ctx)
 ### Logger
 
 ```go
-import "github.com/gorai/gorai-gps/pkg/gps/logger"
+import "github.com/emergingrobotics/gorai-gps/pkg/gps/logger"
 
 config := &logger.Config{
     NATSURL:   "nats://localhost:4222",
@@ -164,7 +164,7 @@ Published to NATS as JSON:
 
 ```go
 // In your gorai robot main.go
-import "github.com/gorai/gorai-gps/pkg/gps/publisher"
+import "github.com/emergingrobotics/gorai-gps/pkg/gps/publisher"
 
 func main() {
     ctx, cancel := context.WithCancel(context.Background())
@@ -190,14 +190,14 @@ func main() {
 ### go.mod
 
 ```go
-module github.com/gorai/gorai
+module github.com/emergingrobotics/gorai
 
 require (
-    github.com/gorai/gorai-gps v0.1.0
+    github.com/emergingrobotics/gorai-gps v0.1.0
 )
 
 // For local development
-replace github.com/gorai/gorai-gps => ../gorai-gps
+replace github.com/emergingrobotics/gorai-gps => ../gorai-gps
 ```
 
 ---
