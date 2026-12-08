@@ -13,13 +13,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/VictoriaMetrics/metrics"
 	gpspkg "github.com/emergingrobotics/gorai-gps/pkg/gps"
+	"github.com/emergingrobotics/gorai-gps/pkg/metricspush"
 	"github.com/emergingrobotics/gorai/pkg/registry"
 	"github.com/emergingrobotics/gorai/pkg/resource"
 	"github.com/emergingrobotics/gorai/pkg/subjects"
 	"github.com/nats-io/nats.go"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
 func init() {
@@ -29,15 +29,8 @@ func init() {
 const maxGPSMessageSize = 4096
 
 var (
-	messagesReceived = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "gorai_gps_logger_messages_received_total",
-		Help: "Total GPS messages received",
-	})
-
-	loggerErrors = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "gorai_gps_logger_errors_total",
-		Help: "Total unmarshal errors",
-	})
+	messagesReceived = metrics.NewCounter("gorai_gps_logger_messages_received_total")
+	loggerErrors     = metrics.NewCounter("gorai_gps_logger_errors_total")
 
 	validSubjectSegment = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 )
@@ -151,6 +144,12 @@ func (s *Service) Start(ctx context.Context) error {
 	s.mu.Unlock()
 
 	s.logger.Info("starting GPS logger", "subject", s.subject, "verbose", s.config.Verbose)
+
+	if err := metricspush.Init(s.config.VM.URL, s.config.VM.Interval, s.config.VM.Labels); err != nil {
+		s.logger.Error("failed to start metrics push", "error", err)
+	} else if s.config.VM.URL != "" {
+		s.logger.Info("metrics push started", "url", s.config.VM.URL, "interval", s.config.VM.Interval)
+	}
 
 	if s.natsConn != nil {
 		sub, err := s.natsConn.Subscribe(s.subject, s.handleMessage)

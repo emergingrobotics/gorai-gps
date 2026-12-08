@@ -92,6 +92,9 @@ The NMEA component implements `sensor.GPS`:
 | `device` | string | `/dev/gps-sim` | Serial device or `/dev/gps-sim` |
 | `baud_rate` | integer | `9600` | Serial baud rate |
 | `max_retries` | integer | `30` | Serial port open retries |
+| `victoria_metrics_url` | string | (empty) | VictoriaMetrics push URL; empty disables push |
+| `victoria_metrics_push_seconds` | integer | `10` | Push interval in seconds |
+| `victoria_metrics_labels` | string | (empty) | Extra labels, e.g. `instance="gps"` |
 
 ### GPS Logger
 
@@ -99,6 +102,19 @@ The NMEA component implements `sensor.GPS`:
 |-----------|------|---------|-------------|
 | `gps_name` | string | (required) | GPS component name to subscribe to |
 | `verbose` | boolean | `false` | Log sentence type descriptions |
+| `victoria_metrics_url` | string | (empty) | VictoriaMetrics push URL; empty disables push |
+| `victoria_metrics_push_seconds` | integer | `10` | Push interval in seconds |
+| `victoria_metrics_labels` | string | (empty) | Extra labels, e.g. `instance="gps-logger"` |
+
+## Metrics
+
+Metrics are **pushed** to VictoriaMetrics (not scraped) when a
+`victoria_metrics_url` is configured on either the component or the service.
+Push is process-global and started once regardless of how many gorai plugins
+enable it. Exposed series: `gorai_gps_sentences_published_total`,
+`gorai_gps_publish_errors_total`, `gorai_gps_uptime_seconds`,
+`gorai_gps_logger_messages_received_total`, `gorai_gps_logger_errors_total`.
+Rationale and wiring: [../gorai-docs/observability-victoriametrics.md](../gorai-docs/observability-victoriametrics.md).
 
 ## Development
 

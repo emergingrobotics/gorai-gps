@@ -448,7 +448,7 @@ For the gorai authentication architecture and NKey setup, see the [gorai core CL
 
 - [ ] NMEA sentence parsing library
 - [ ] Parsed position data (lat/lon/alt) to separate topic
-- [ ] GPS fix quality metrics to Prometheus
+- [ ] GPS fix quality metrics to VictoriaMetrics
 - [ ] Multiple GPS receiver support
 - [ ] RTCM corrections for RTK GPS
 - [ ] UBX protocol support for u-blox modules

@@ -3,6 +3,7 @@ package logger
 import (
 	"fmt"
 
+	"github.com/emergingrobotics/gorai-gps/pkg/metricspush"
 	"github.com/emergingrobotics/gorai/pkg/registry"
 )
 
@@ -10,6 +11,7 @@ import (
 type LoggerConfig struct {
 	GPSName string
 	Verbose bool
+	VM      metricspush.Config
 }
 
 // ParseLoggerConfig parses a LoggerConfig from registry.Config.
@@ -28,6 +30,8 @@ func ParseLoggerConfig(conf registry.Config) (*LoggerConfig, error) {
 	if val, ok := attrs["verbose"].(bool); ok {
 		cfg.Verbose = val
 	}
+
+	cfg.VM = metricspush.ParseAttrs(attrs)
 
 	if err := cfg.Validate(); err != nil {
 		return nil, err

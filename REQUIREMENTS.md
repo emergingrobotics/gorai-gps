@@ -23,7 +23,7 @@
 | [8. Configuration](#8-configuration) | RDL attributes, defaults, validation | Implementing config parsing |
 | [9. NATS Subjects](#9-nats-subjects) | Subject naming, message format | Implementing NATS integration |
 | [9A. NCP Resource Surface and Mesh Registration](#9a-ncp-resource-surface-and-mesh-registration) | state/data/event subjects, mesh catalog, schema, composability | Implementing the capability surface |
-| [10. Prometheus Metrics](#10-prometheus-metrics) | Metric names, types | Implementing observability |
+| [10. Metrics (VictoriaMetrics)](#10-metrics-victoriametrics) | Metric names, types | Implementing observability |
 | [11. Component Interfaces](#11-component-interfaces) | resource.Resource, sensor.GPS, Startable | Implementing framework interfaces |
 | [12. Module Structure](#12-module-structure) | Directory layout, packages | Setting up the project |
 | [13. Build and Test](#13-build-and-test) | Makefile, go.mod, test requirements | Setting up build infrastructure |
@@ -436,7 +436,7 @@ The GPS resource MUST be usable as a capability of a Composite Robot that spans 
 
 ---
 
-## 10. Prometheus Metrics
+## 10. Metrics (VictoriaMetrics)
 
 **REQ-METRICS-1: Publisher metrics.**
 
@@ -453,8 +453,11 @@ The GPS resource MUST be usable as a capability of a Composite Robot that spans 
 | `gorai_gps_logger_messages_received_total` | Counter | Total messages received |
 | `gorai_gps_logger_errors_total` | Counter | Total unmarshal errors |
 
-**REQ-METRICS-3: Registration.**
-All metrics via `promauto` as package-level variables.
+**REQ-METRICS-3: Registration and export.**
+All metrics via `github.com/VictoriaMetrics/metrics` as package-level variables,
+and **pushed** to VictoriaMetrics (no `/metrics` scrape endpoint) when a
+`victoria_metrics_url` attribute is configured. See
+[../gorai-docs/observability-victoriametrics.md](../gorai-docs/observability-victoriametrics.md).
 
 ---
 
@@ -535,8 +538,8 @@ No Dockerfiles, Containerfiles, deploy/ directory, or K8s YAML.
 
 **REQ-STRUCT-4: Package boundaries.**
 - `pkg/gps/`: Zero gorai dependencies. GPSMessage type and NMEA parsing.
-- `component/nmea/`: Depends on gorai core, NATS, serial, Prometheus, pkg/gps.
-- `service/logger/`: Depends on gorai core, NATS, Prometheus, pkg/gps.
+- `component/nmea/`: Depends on gorai core, NATS, serial, VictoriaMetrics/metrics, pkg/gps, pkg/metricspush.
+- `service/logger/`: Depends on gorai core, NATS, VictoriaMetrics/metrics, pkg/gps, pkg/metricspush.
 - `component/nmea/` and `service/logger/` MUST NOT depend on each other.
 
 ---
@@ -552,7 +555,7 @@ Go 1.25.0 (matching gorai core).
 **REQ-BUILD-3: Dependencies.**
 - `github.com/emergingrobotics/gorai` (core framework)
 - `github.com/nats-io/nats.go` (NATS client)
-- `github.com/prometheus/client_golang` (Prometheus metrics)
+- `github.com/VictoriaMetrics/metrics` (metrics, pushed to VictoriaMetrics)
 - `go.bug.st/serial` (serial port access)
 
 **REQ-BUILD-4: Local development replace.**
@@ -740,7 +743,7 @@ func main() {
    - NATS publishing (raw `data` stream)
    - NCP resource surface: `state` request/reply, `event` fix-change publishing (REQ-NCP-1, REQ-NCP-3)
    - Mesh registration: ServiceDescriptor, ChannelDescriptors, and the `gorai.sensor.GPSReading` SchemaDescriptor (REQ-NCP-4, REQ-NCP-5); deregister on Close
-   - Prometheus metrics
+   - VictoriaMetrics metrics push
 4. Create tests.
 5. Verify: `make test` passes.
 

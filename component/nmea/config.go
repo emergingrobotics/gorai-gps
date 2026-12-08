@@ -3,6 +3,7 @@ package nmea
 import (
 	"fmt"
 
+	"github.com/emergingrobotics/gorai-gps/pkg/metricspush"
 	"github.com/emergingrobotics/gorai/pkg/registry"
 )
 
@@ -17,6 +18,7 @@ type GPSConfig struct {
 	Device     string
 	BaudRate   int
 	MaxRetries int
+	VM         metricspush.Config
 }
 
 // ParseGPSConfig parses a GPSConfig from registry.Config.
@@ -63,6 +65,8 @@ func ParseGPSConfig(conf registry.Config) (*GPSConfig, error) {
 			return nil, fmt.Errorf("max_retries: expected number, got %T", val)
 		}
 	}
+
+	cfg.VM = metricspush.ParseAttrs(attrs)
 
 	if err := cfg.Validate(); err != nil {
 		return nil, err

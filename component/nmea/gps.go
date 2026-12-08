@@ -9,20 +9,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/VictoriaMetrics/metrics"
 	gpspkg "github.com/emergingrobotics/gorai-gps/pkg/gps"
+	"github.com/emergingrobotics/gorai-gps/pkg/metricspush"
 	"github.com/emergingrobotics/gorai/components/sensor"
 	"github.com/emergingrobotics/gorai/pkg/registry"
 	"github.com/emergingrobotics/gorai/pkg/resource"
 	"github.com/emergingrobotics/gorai/pkg/subjects"
 	"github.com/nats-io/nats.go"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
 	"go.bug.st/serial"
 )
 
@@ -31,23 +32,21 @@ func init() {
 }
 
 var (
-	sentencesPublished = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "gorai_gps_sentences_published_total",
-		Help: "Total NMEA sentences published",
-	})
+	sentencesPublished = metrics.NewCounter("gorai_gps_sentences_published_total")
+	publishErrors      = metrics.NewCounter("gorai_gps_publish_errors_total")
 
-	publishErrors = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "gorai_gps_publish_errors_total",
-		Help: "Total publish/parse errors",
-	})
-
-	gpsUptime = promauto.NewGauge(prometheus.GaugeOpts{
-		Name: "gorai_gps_uptime_seconds",
-		Help: "Seconds since the GPS component started",
-	})
+	// gpsUptimeBits holds the gorai_gps_uptime_seconds gauge value as float64
+	// bits; the registered gauge callback reads it at collection time.
+	gpsUptimeBits atomic.Uint64
 
 	validSubjectSegment = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 )
+
+func init() {
+	metrics.NewGauge("gorai_gps_uptime_seconds", func() float64 {
+		return math.Float64frombits(gpsUptimeBits.Load())
+	})
+}
 
 // GPS is the gorai GPS NMEA component.
 type GPS struct {
@@ -164,6 +163,12 @@ func (g *GPS) Start(ctx context.Context) error {
 		"device", g.config.Device,
 		"simulator", g.config.Device == "/dev/gps-sim",
 	)
+
+	if err := metricspush.Init(g.config.VM.URL, g.config.VM.Interval, g.config.VM.Labels); err != nil {
+		g.logger.Error("failed to start metrics push", "error", err)
+	} else if g.config.VM.URL != "" {
+		g.logger.Info("metrics push started", "url", g.config.VM.URL, "interval", g.config.VM.Interval)
+	}
 
 	readCtx, cancel := context.WithCancel(ctx)
 	g.cancel = cancel
@@ -390,7 +395,7 @@ func (g *GPS) runUptime(ctx context.Context) {
 			g.mu.RLock()
 			elapsed := time.Since(g.startTime).Seconds()
 			g.mu.RUnlock()
-			gpsUptime.Set(elapsed)
+			gpsUptimeBits.Store(math.Float64bits(elapsed))
 		}
 	}
 }
